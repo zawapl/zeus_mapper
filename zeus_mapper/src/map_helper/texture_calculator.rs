@@ -934,7 +934,7 @@ fn calculate_all_slope_2x2<T: MapAccessor>(map_accessor: &T, pos: &MapPosition) 
     let dx = (root_offset & 0b111) as u16;
     let dy = ((root_offset >> 3) & 0b111) as u16;
 
-    if root_offset != 0 {
+    if dx != 0 || dy != 0 {
         return calculate_all_slope_2x2(map_accessor, &MapPosition::from_x_y_untrimmed(pos.x() - dx, pos.y() - dy));
     } else {
         let elevation_up = map_accessor.elevation_at(pos) + 1;
@@ -1125,6 +1125,8 @@ fn choose4<T: MapAccessor>(map_accessor: &T, pos: &MapPosition, a: u32, b: u32) 
 #[cfg(test)]
 mod tests {
     use crate::map_helper::map_accessor::MapAccessor;
+    use crate::map_helper::map_rotation::tests::ALL_ROTATIONS;
+    use crate::map_helper::map_rotation::tests::assert_rotated_accessor_matches_rotated_map;
     use crate::map_helper::position_iterator::for_each_valid_position;
     use crate::map_helper::texture_calculator::UNKNOWN_TERRAIN_TEXTURE;
     use crate::map_helper::texture_calculator::calculate_texture_id;
@@ -1171,6 +1173,53 @@ mod tests {
         println!("{successful_tiles:?} tiles verified");
 
         return Ok(());
+    }
+
+    #[ignore] // slow, reads every real map once per rotation
+    #[test]
+    fn test_maps_rotated() -> Result<()> {
+        let game_root = std::env::var("ZEUS_HOME").expect("ZEUS_HOME env var is not set");
+
+        let mut maps_tested = 0;
+
+        for adventure in fs::read_dir(format!("{}/Adventures", game_root))? {
+            let folder_path = adventure?.path();
+            if folder_path.is_dir() {
+                for file in fs::read_dir(folder_path)? {
+                    maps_tested += check_rotated_file(file?.path())?;
+                }
+            } else {
+                maps_tested += check_rotated_file(folder_path)?;
+            }
+        }
+
+        assert!(maps_tested >= 8);
+
+        println!("{maps_tested} maps verified in every rotation");
+
+        return Ok(());
+    }
+
+    fn check_rotated_file(file_path: PathBuf) -> Result<usize> {
+        let extension = file_path.extension().map_or("", |x| x.to_str().unwrap_or(""));
+        if extension != "pak" {
+            return Ok(0);
+        }
+
+        let mut reader = File::open(&file_path).map(BufReader::new)?;
+        let pak_data = PakData::read_from(&mut reader)?;
+
+        for map_data in &pak_data.map_data {
+            let valid_map_size = (map_data.scenario_data.map_size - 4) as u16;
+            let is_tropical = map_data.scenario_data.tropical != 0;
+            for rotation in ALL_ROTATIONS {
+                assert_rotated_accessor_matches_rotated_map(map_data, rotation, valid_map_size, is_tropical);
+            }
+        }
+
+        println!("File {file_path:?} matches in every rotation");
+
+        return Ok(pak_data.map_data.len());
     }
 
     fn check_file(file_path: PathBuf) -> Result<usize> {
