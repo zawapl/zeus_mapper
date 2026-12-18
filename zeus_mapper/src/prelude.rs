@@ -22,6 +22,8 @@ pub use crate::adventure::world_location::WorldLocation;
 pub use crate::adventure::world_location::WorldLocationType;
 pub use crate::constants::TILE_HEIGHT;
 pub use crate::constants::TILE_WIDTH;
+pub use crate::constants::TILE_X_OFFSET;
+pub use crate::constants::TILE_Y_OFFSET;
 pub use crate::constants::data_constant::DataConstant;
 pub use crate::constants::unresolved::Unresolved;
 pub use crate::differ::LogDifferences;
